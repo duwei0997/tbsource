@@ -1,0 +1,18 @@
+{
+  "key": "idouav",
+  "name": "爱豆传媒",
+  "type": 3,
+  "api": "https://raw.githubusercontent.com/duwei0997/tbsource/main/idouav/idouav.js",
+  "ext": {
+    "api": "https://api.idouav.com/api/v1",
+    "categorySlug": "ai-dj"
+  },
+  "searchable": 0,
+  "quickSearch": 0,
+  "changeable": 1,
+  "timeout": 20,
+  "header": {
+    "Origin": "https://www.idouav.com",
+    "Referer": "https://www.idouav.com/"
+  }
+}
