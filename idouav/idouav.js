@@ -28,6 +28,54 @@ function unpack(value, minimum) {
   return parts.map(dec);
 }
 
+function homeData(api) {
+  return parseBody(req(api + "/public/vod/home", {
+    headers: requestHeaders(),
+    timeout: 15000
+  }));
+}
+
+function cardCategory(card, fallback) {
+  return card.primary_category_slug || card.category_slug || card.type_slug || fallback;
+}
+
+function cardVod(card, fallback) {
+  const categorySlug = cardCategory(card, fallback);
+  const movieId = String(card.id || "");
+  const movieSlug = String(card.slug || "");
+  if (!movieId || !movieSlug) return null;
+  return {
+    vod_id: pack([movieId, categorySlug, movieSlug]),
+    vod_name: card.title || "",
+    type_name: card.type_name || "",
+    vod_pic: card.cover || "",
+    vod_remarks: card.remark || card.subtitle || "",
+    vod_year: card.year || "",
+    vod_area: card.area || ""
+  };
+}
+
+function homeVideos(data) {
+  const videos = [];
+  const seen = {};
+  const add = (card) => {
+    const vod = cardVod(card || {}, CATEGORY);
+    if (!vod || seen[vod.vod_id]) return;
+    seen[vod.vod_id] = true;
+    videos.push(vod);
+  };
+  (Array.isArray(data.recommended) ? data.recommended : []).forEach(add);
+  (Array.isArray(data.hot_list) ? data.hot_list : []).forEach(add);
+  (Array.isArray(data.sections) ? data.sections : []).forEach((section) => {
+    (Array.isArray(section.videos) ? section.videos : []).forEach(add);
+  });
+  return videos;
+}
+
+function listResult(list) {
+  return json({ list: list, page: 1, pagecount: 1, total: list.length });
+}
+
 export default {
   init(ext) {
     if (ext && typeof ext === "object") {
@@ -36,6 +84,35 @@ export default {
     }
     this.api = this.api || API;
     this.categorySlug = this.categorySlug || CATEGORY;
+  },
+
+  home(filter) {
+    try {
+      const data = homeData(this.api);
+      const classes = [];
+      const seen = {};
+      (Array.isArray(data.sections) ? data.sections : []).forEach((section) => {
+        const category = section.category || {};
+        const typeId = String(category.slug || category.id || "");
+        if (!typeId || seen[typeId]) return;
+        seen[typeId] = true;
+        classes.push({
+          type_id: typeId,
+          type_name: category.name || typeId
+        });
+      });
+      return json({ class: classes });
+    } catch (error) {
+      return json({ class: [], error: String(error && error.message || error) });
+    }
+  },
+
+  homeVod() {
+    try {
+      return listResult(homeVideos(homeData(this.api)));
+    } catch (error) {
+      return json({ list: [], page: 1, pagecount: 1, total: 0, error: String(error && error.message || error) });
+    }
   },
 
   detail(id) {
